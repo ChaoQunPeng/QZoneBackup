@@ -48,8 +48,7 @@
         await delay(3000) // Qzone 加载详情较慢，给足 3 秒
 
         // 2. 抓取正文 (优先寻找 veryContent)
-        const contentEl =
-          findElementInFrames('#veryContent') || findElementInFrames('#blogDetailDiv') || findElementInFrames('.blog_details_20120222')
+        const contentEl = findElementInFrames('#blogDetailDiv')
 
         if (contentEl) {
           // 获取 innerHTML 以便后续处理图片，或者直接获取 text
