@@ -1,0 +1,78 @@
+/* styles.css */
+body {
+  width: 300px;
+  font-family: 'Segoe UI', Tahoma, sans-serif;
+  margin: 0;
+  background: #f4f7f9;
+}
+.container {
+  padding: 15px;
+}
+h1 {
+  font-size: 18px;
+  color: #333;
+  margin: 0;
+}
+.subtitle {
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 15px;
+}
+.status-card {
+  background: white;
+  padding: 10px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+  margin-bottom: 15px;
+}
+.status-success {
+  border-left: 4px solid #28a745;
+}
+.status-info {
+  border-left: 4px solid #007bff;
+}
+.status-warning {
+  border-left: 4px solid #ffc107;
+}
+.status-icon {
+  font-size: 24px;
+  margin-right: 10px;
+}
+.btn {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 10px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+}
+.btn-primary {
+  background: #007bff;
+  color: white;
+}
+.btn-secondary {
+  background: #6c757d;
+  color: white;
+}
+.btn-default {
+  background: #e2e6ea;
+  color: #333;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.result-section {
+  margin-top: 15px;
+  max-height: 150px;
+  overflow-y: auto;
+  background: #fff;
+  padding: 5px;
+  font-size: 12px;
+}
