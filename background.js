@@ -1,71 +1,19 @@
-// QQ 空间日记备份工具 - 后台脚本
-// 处理扩展程序的全局事件和消息
+// background.js
 
-// 安装时初始化
-chrome.runtime.onInstalled.addListener(() => {
-    console.log('QQ 空间日记备份工具已安装');
-    
-    // 设置默认存储
-    chrome.storage.local.set({
-        lastBackupDate: null,
-        totalBackedUp: 0,
-        settings: {
-            downloadImages: true,
-            requestDelay: 1000,
-            outputFormat: 'markdown'
-        }
-    });
-});
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.action === 'downloadLog') {
+    // 将内容转为 Data URL
+    const blob = new Blob([message.content], { type: 'text/markdown;charset=utf-8' })
+    const reader = new FileReader()
 
-// 监听来自 content script 或 popup 的消息
-chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-    console.log('后台收到消息:', request);
-
-    switch (request.action) {
-        case 'saveDiary':
-            // 保存日记到存储（可选功能）
-            saveDiaryToLocal(request.data).then(result => {
-                sendResponse(result);
-            });
-            return true;
-
-        case 'getSettings':
-            chrome.storage.local.get('settings', result => {
-                sendResponse(result.settings);
-            });
-            return true;
-
-        case 'updateSettings':
-            chrome.storage.local.get('settings', result => {
-                const newSettings = { ...result.settings, ...request.settings };
-                chrome.storage.local.set({ settings: newSettings }, () => {
-                    sendResponse({ success: true });
-                });
-            });
-            return true;
-
-        default:
-            sendResponse({ success: false, message: '未知操作' });
+    reader.onload = function () {
+      chrome.downloads.download({
+        url: reader.result,
+        filename: 'Qzone_Backup/' + message.filename, // 存入专门文件夹
+        conflictAction: 'uniquify', // 如果文件名重复则自动重命名
+        saveAs: false
+      })
     }
-});
-
-// 保存到本地存储的辅助函数
-async function saveDiaryToLocal(diary) {
-    try {
-        return new Promise((resolve, reject) => {
-            chrome.storage.local.get(['diaries'], result => {
-                const diaries = result.diaries || [];
-                diaries.push({
-                    ...diary,
-                    backupTime: new Date().toISOString()
-                });
-                
-                chrome.storage.local.set({ diaries }, () => {
-                    resolve({ success: true, message: '日记已保存' });
-                });
-            });
-        });
-    } catch (error) {
-        return { success: false, message: error.message };
-    }
-}
+    reader.readAsDataURL(blob)
+  }
+})

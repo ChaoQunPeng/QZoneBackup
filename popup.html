@@ -1,72 +1,72 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>QQ 空间日记备份</title>
-    <link rel="stylesheet" href="styles.css">
-</head>
-<body>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
     <div class="container">
-        <header>
-            <h1>📝 QQ 空间日记备份</h1>
-            <p class="subtitle">自动提取并导出为 Markdown 格式</p>
-        </header>
+      <header>
+        <h1>📝 QQ 空间日记备份</h1>
+        <p class="subtitle">自动提取并导出为 Markdown 格式</p>
+      </header>
 
-        <section class="status-section">
-            <div class="status-card">
-                <div class="status-icon" id="statusIcon">⏳</div>
-                <div class="status-info">
-                    <h3 id="statusTitle">等待操作</h3>
-                    <p id="statusMessage">请前往 QQ 空间页面</p>
-                </div>
-            </div>
-        </section>
+      <section class="status-section">
+        <div class="status-card">
+          <div class="status-icon" id="statusIcon">⏳</div>
+          <div class="status-info">
+            <h3 id="statusTitle">等待操作</h3>
+            <p id="statusMessage">请前往 QQ 空间页面</p>
+          </div>
+        </div>
+      </section>
 
-        <section class="info-section">
-            <div class="info-item">
-                <span class="label">当前 QQ:</span>
-                <span class="value" id="currentQQ">-</span>
-            </div>
-            <div class="info-item">
-                <span class="label">已提取日记:</span>
-                <span class="value" id="diaryCount">0</span>
-            </div>
-        </section>
+      <section class="info-section">
+        <div class="info-item">
+          <span class="label">当前 QQ:</span>
+          <span class="value" id="currentQQ">-</span>
+        </div>
+        <div class="info-item">
+          <span class="label">已提取日记:</span>
+          <span class="value" id="diaryCount">0</span>
+        </div>
+      </section>
 
-        <section class="action-section">
-            <button id="btnExtract" class="btn btn-primary">
-                <span class="btn-icon">🚀</span>
-                开始提取
-            </button>
-            
-            <button id="btnBatchDownload" class="btn btn-secondary" disabled>
-                <span class="btn-icon">📥</span>
-                批量下载
-            </button>
-            
-            <button id="btnRefresh" class="btn btn-default">
-                <span class="btn-icon">🔄</span>
-                刷新状态
-            </button>
-        </section>
+      <section class="action-section">
+        <button id="btnExtract" class="btn btn-primary">
+          <span class="btn-icon">🚀</span>
+          开始提取
+        </button>
 
-        <section class="result-section" id="resultSection" style="display: none;">
-            <h3>提取结果</h3>
-            <div id="resultList" class="result-list"></div>
-        </section>
+        <button id="btnBatchDownload" class="btn btn-secondary" disabled>
+          <span class="btn-icon">📥</span>
+          批量下载
+        </button>
 
-        <footer>
-            <p>💡 使用提示：</p>
-            <ol class="tips">
-                <li>访问你的 QQ 空间主页</li>
-                <li>点击"开始提取"获取日记列表</li>
-                <li>在日记详情页可单独导出</li>
-                <li>支持批量下载所有日记</li>
-            </ol>
-        </footer>
+        <button id="btnRefresh" class="btn btn-default">
+          <span class="btn-icon">🔄</span>
+          刷新状态
+        </button>
+      </section>
+
+      <section class="result-section" id="resultSection" style="display: none">
+        <h3>提取结果</h3>
+        <div id="resultList" class="result-list"></div>
+      </section>
+
+      <footer>
+        <p>💡 使用提示：</p>
+        <ol class="tips">
+          <li>访问你的 QQ 空间主页</li>
+          <li>点击"开始提取"获取日记列表</li>
+          <li>在日记详情页可单独导出</li>
+          <li>支持批量下载所有日记</li>
+        </ol>
+      </footer>
     </div>
 
     <script src="popup.js"></script>
-</body>
+  </body>
 </html>

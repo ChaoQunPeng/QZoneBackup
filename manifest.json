@@ -25,9 +25,15 @@
   },
   "content_scripts": [
     {
-      "matches": ["*://*.qzone.qq.com/*"],
-      "js": ["content.js"],
-      "css": ["styles.css"],
+      "matches": [
+        "*://*.qzone.qq.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "styles.css"
+      ],
       "run_at": "document_end"
     }
   ],
