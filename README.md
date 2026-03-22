@@ -2,23 +2,33 @@
 
 这是一个谷歌浏览器扩展程序，用于自动提取并备份 QQ 空间日记为 Markdown 格式。
 
+## ✨ 功能特性
+
+- 📝 **自动提取**：从 QQ 空间页面自动提取日记标题、内容、发布时间
+- 📄 **Markdown 导出**：保存为标准的 Markdown 格式，包含 YAML Front Matter
+- 📦 **批量处理**：支持一次性提取所有日记列表
+- 🏷️ **智能命名**：自动清理文件名中的特殊字符
+- 📊 **状态显示**：实时显示当前 QQ 号和已提取数量
+- 💾 **本地存储**：自动保存备份进度和设置
+
 ## 📁 项目结构
 
 ```
 QZoneBackup/
 ├── manifest.json      # 扩展配置文件
-├── background.js      # 后台服务脚本
-├── content.js         # 页面内容脚本
+├── background.js      # 后台服务脚本 (Service Worker)
+├── content.js         # 页面内容脚本 (DOM 提取)
 ├── popup.html         # 弹出界面 HTML
 ├── popup.js           # 弹出界面逻辑
 ├── styles.css         # 样式文件
-├── daily.py           # Python 备份脚本（备用方案）
 └── README.md          # 说明文档
 ```
 
-## 🚀 安装步骤
+## 🚀 快速开始
 
-### 方法一：开发者模式安装（推荐）
+### 安装步骤
+
+#### 方法一：开发者模式安装（推荐）
 
 1. **打开 Chrome 扩展管理页面**
    - 地址栏输入：`chrome://extensions/`
@@ -35,7 +45,7 @@ QZoneBackup/
 4. **固定到工具栏**（可选）
    - 点击扩展右上角的图钉图标，将其固定到工具栏方便使用
 
-### 方法二：打包安装
+#### 方法二：打包安装
 
 1. 在扩展管理页面点击"打包扩展程序"
 2. 选择项目根目录
@@ -43,10 +53,23 @@ QZoneBackup/
 
 ## 📖 使用说明
 
-### 基本使用流程
+### 基本流程
+
+```mermaid
+graph LR
+    A[访问 QQ 空间] --> B[点击扩展图标]
+    B --> C[开始提取日记列表]
+    C --> D{选择操作}
+    D --> E[单篇导出]
+    D --> F[批量下载]
+    E --> G[下载 Markdown 文件]
+    F --> G
+```
+
+### 详细步骤
 
 1. **访问 QQ 空间**
-   - 打开浏览器访问：https://user.qzone.qq.com/你的 QQ 号
+   - 打开浏览器访问：`https://user.qzone.qq.com/你的 QQ 号`
    - 使用手机QQ扫码登录
 
 2. **提取日记列表**
@@ -64,15 +87,7 @@ QZoneBackup/
    - 点击"批量下载"按钮
    - 系统会逐个打开日记页面并导出
 
-### 功能说明
-
-- ✅ **自动提取**：从 QQ 空间页面自动提取日记标题、内容、发布时间
-- ✅ **Markdown 导出**：保存为标准的 Markdown 格式，包含 YAML Front Matter
-- ✅ **批量处理**：支持一次性提取所有日记列表
-- ✅ **智能命名**：自动清理文件名中的特殊字符
-- ✅ **状态显示**：实时显示当前 QQ 号和已提取数量
-
-### 输出格式示例
+### 输出示例
 
 导出的 Markdown 文件格式如下：
 
@@ -94,88 +109,147 @@ url: https://user.qzone.qq.com/1152684231/blog/123456789
 
 扩展会自动保存以下设置到 Chrome 存储：
 
-- `lastBackupDate`: 上次备份时间
-- `totalBackedUp`: 已备份日记总数
-- `settings.downloadImages`: 是否下载图片（暂未实现）
-- `settings.requestDelay`: 请求间隔时间（毫秒）
-- `settings.outputFormat`: 输出格式（目前仅支持 markdown）
+| 配置项 | 说明 | 默认值 |
+|--------|------|--------|
+| `lastBackupDate` | 上次备份时间 | - |
+| `totalBackedUp` | 已备份日记总数 | 0 |
+| `settings.downloadImages` | 是否下载图片 | false |
+| `settings.requestDelay` | 请求间隔时间 (毫秒) | 1000 |
+| `settings.outputFormat` | 输出格式 | markdown |
 
-## 🔧 技术原理
+## 🔧 技术架构
 
-### 架构说明
+### 核心组件
 
-1. **Content Script (content.js)**
+1. **Content Script (`content.js`)**
    - 注入到 QQ 空间页面
    - 负责提取 DOM 中的数据
    - 监听来自 Popup 的消息
 
-2. **Background Script (background.js)**
+2. **Background Script (`background.js`)**
    - Service Worker 模式
    - 处理全局事件和消息转发
    - 管理扩展设置和数据存储
 
-3. **Popup Interface (popup.html/js)**
+3. **Popup Interface (`popup.html` / `popup.js`)**
    - 用户交互界面
    - 发送指令到 Content Script
    - 显示提取状态和结果
 
-### 数据提取流程
+### 数据流
 
 ```
-用户点击提取 → Popup 发送消息 → Content Script 接收
-     ↓
-扫描页面 iframe → 提取日记链接 → 返回给 Popup
-     ↓
-显示结果 → 用户选择下载 → 生成 Markdown 文件
+用户操作 → Popup → Message → Content Script → DOM 提取
+                              ↓
+                      返回数据给 Popup
+                              ↓
+                      生成 Markdown → 下载
 ```
+
+### 权限说明
+
+- `activeTab`: 访问当前活动标签页
+- `storage`: 保存用户设置和备份进度
+- `downloads`: 下载 Markdown 文件
+- `host_permissions`: 访问 QQ 空间域名
 
 ## ⚠️ 注意事项
 
-1. **跨域限制**
-   - 由于浏览器的安全策略，部分 iframe 内容可能无法访问
-   - 建议在日记列表页和详情页分别操作
+### 1. 跨域限制
+由于浏览器的安全策略，部分 iframe 内容可能无法访问。建议在日记列表页和详情页分别操作。
 
-2. **登录状态**
-   - 必须保持 QQ 空间登录状态才能提取数据
-   - Cookie 中的 p_skey 用于计算 g_tk 验证令牌
+### 2. 登录状态
+必须保持 QQ 空间登录状态才能提取数据。Cookie 中的 `p_skey` 用于计算 `g_tk` 验证令牌。
 
-3. **隐私权限**
-   - 只能提取你有权访问的日记（自己的或好友的）
-   - 私密日记可能无法获取
+### 3. 隐私权限
+只能提取你有权访问的日记（自己的或好友的），私密日记可能无法获取。
 
-4. **浏览器兼容性**
-   - 仅支持 Chrome 88+ 版本
-   - 基于 Chromium 的浏览器（如 Edge）也可使用
+### 4. 浏览器兼容性
+- ✅ Chrome 88+ 
+- ✅ Edge（基于 Chromium）
+- ❌ Firefox（需要单独适配）
 
-5. **反爬机制**
-   - 建议不要频繁大量请求
-   - 批量下载时设置了延迟避免被限制
+### 5. 反爬机制
+- 建议不要频繁大量请求
+- 批量下载时设置了延迟避免被限制
+- 如遇验证码请暂停使用
 
 ## 🐛 常见问题
 
 ### Q: 点击"开始提取"没有反应？
-A: 请检查：
-- 是否在 QQ 空间页面（https://user.qzone.qq.com/xxx）
-- 是否已登录
-- 刷新页面后重试
+**检查清单：**
+- [ ] 是否在 QQ 空间页面（`https://user.qzone.qq.com/xxx`）
+- [ ] 是否已登录
+- [ ] 刷新页面后重试
+- [ ] 查看控制台是否有错误信息
 
 ### Q: 提取到的日记数量为 0？
-A: 可能原因：
+**可能原因：**
 - 日记设置了隐私权限
 - 页面还未完全加载，等待几秒后再试
 - QQ 空间接口更新，需要调整提取逻辑
+- 网络问题导致 iframe 加载失败
 
 ### Q: 批量下载时浏览器拦截弹窗？
-A: 这是正常的浏览器安全机制，可以：
+**解决方案：**
 - 允许该网站的弹窗权限
 - 或者手动逐篇打开下载
+- 这是正常的浏览器安全机制
 
 ### Q: 导出的内容为空或不完整？
-A: QQ 空间的内容是动态加载的，建议：
+**建议操作：**
 - 滚动页面让内容完全加载
-- 或者使用 Python 脚本作为备选方案
+- 检查网络连接
+- 尝试单篇导出而非批量
+- 如仍无法解决，可考虑使用 Python 脚本方案
 
-## 📝 更新日志
+### Q: 扩展加载失败，提示图标文件不存在？
+**解决方法：**
+查看 [manifest.json](manifest.json) 中的图标配置，如果 `icons` 文件夹不存在，可以：
+1. 创建对应尺寸的图标文件（16x16, 48x48, 128x128）
+2. 或者暂时移除 manifest.json 中的图标配置项
+
+## 🔍 调试技巧
+
+### 查看日志
+1. 打开扩展管理页面：`chrome://extensions/`
+2. 找到"QQ 空间日记备份工具"
+3. 点击"service worker"查看后台日志
+4. 按 F12 打开开发者工具查看 Console
+
+### Content Script 调试
+1. 在 QQ 空间页面按 F12
+2. 切换到 Console 标签
+3. 查看 content.js 的输出信息
+
+### 检查权限
+1. 在扩展管理页面点击"详情"
+2. 确认已授予必要的权限
+3. 检查网站访问权限是否正确
+
+## 📝 开发指南
+
+### 本地开发环境
+```bash
+# 克隆项目
+git clone <repository-url>
+cd QZoneBackup
+
+# 在 Chrome 中加载未打包的扩展
+# chrome://extensions/ → 加载已解压的扩展程序
+```
+
+### 修改后重新加载
+1. 在 `chrome://extensions/` 页面
+2. 点击扩展卡片上的刷新按钮
+3. 重新访问 QQ 空间页面测试
+
+### 构建发布版本
+1. 确保所有文件无误
+2. 在扩展管理页面点击"打包扩展程序"
+3. 生成 `.crx` 和 `.pem` 文件
+
+## 📋 更新日志
 
 ### v1.0.0 (2024)
 - ✨ 初始版本发布
@@ -183,6 +257,16 @@ A: QQ 空间的内容是动态加载的，建议：
 - ✅ 支持单篇日记导出
 - ✅ 支持批量下载
 - ✅ Markdown 格式输出
+- ✅ 自动保存备份进度
+
+## 🛣️ 后续计划
+
+- [ ] 支持图片下载和嵌入
+- [ ] 添加进度条和取消功能
+- [ ] 支持自定义输出格式（JSON、TXT）
+- [ ] 增加断点续传功能
+- [ ] 优化批量下载的并发控制
+- [ ] 添加日记分类和标签导出
 
 ## 📄 许可证
 
@@ -192,10 +276,32 @@ MIT License
 
 欢迎提交 Issue 和 Pull Request！
 
+### 贡献方式
+1. Fork 本仓库
+2. 创建特性分支 (`git checkout -b feature/AmazingFeature`)
+3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
+4. 推送到分支 (`git push origin feature/AmazingFeature`)
+5. 开启 Pull Request
+
+### 报告 Bug
+1. 查看现有的 Issues 确认是否已被报告
+2. 如果没有，创建新 Issue 并包含：
+   - 清晰的标题和描述
+   - 复现步骤
+   - 期望行为和实际行为
+   - 截图（如适用）
+   - 环境信息（Chrome 版本、扩展版本）
+
 ## 📧 联系方式
 
-如有问题或建议，请提交 Issue。
+如有问题或建议，请：
+- 提交 [Issue](issues)
+- 联系开发者
+
+## 🙏 致谢
+
+感谢所有为本项目做出贡献的开发者！
 
 ---
 
-**提示**：如果 Chrome 扩展无法满足需求，还可以使用项目中的 [`daily.py`](daily.py) Python 脚本作为备选方案。
+**免责声明**：本工具仅供学习交流使用，请勿用于商业目的。使用本工具备份他人内容时，请确保遵守相关法律法规和隐私政策。
