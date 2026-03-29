@@ -34,6 +34,23 @@
     )
   }
 
+  // 清理日期字符串，移除"编辑 | 删除"等文字
+  function cleanDateTime(dateStr) {
+    if (!dateStr || dateStr === '未知') return '未知'
+
+    // 提取日期时间部分，格式如：2026-02-26 22:50
+    const match = dateStr.match(/(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})/)
+    if (match) {
+      return match[1]
+    }
+
+    // 如果没有匹配到标准格式，尝试清理掉"编辑 | 删除"
+    return dateStr
+      .replace(/\s*\|\s*删除/g, '')
+      .replace(/\s*编辑/g, '')
+      .trim()
+  }
+
   // 核心：深度抓取正文
   async function startDeepExport(diaries) {
     let successCount = 0
@@ -57,7 +74,7 @@
         link.scrollIntoView({ behavior: 'smooth', block: 'center' })
         await delay(500)
         link.click()
-        
+
         console.log('[Qzone Export] 等待详情页加载...')
         await delay(4000) // 增加到 4 秒，确保内容完全加载
 
@@ -80,15 +97,14 @@
 
         // 4. 返回列表 - 改进返回逻辑
         console.log('[Qzone Export] 准备返回列表...')
-        
+
         // 尝试多种返回方式
         let backSuccess = false
-        
+
         // 方式 1: 查找明确的返回按钮
-        const backBtn = findElementInFrames('.btn_back_list') || 
-                       findElementInFrames('a[onclick*="goBack"]') ||
-                       findElementInFrames('a[href*="list"]')
-        
+        const backBtn =
+          findElementInFrames('.btn_back_list') || findElementInFrames('a[onclick*="goBack"]') || findElementInFrames('a[href*="list"]')
+
         if (backBtn) {
           backBtn.click()
           backSuccess = true
@@ -101,21 +117,19 @@
 
         // 5. 等待列表页重载并验证
         await delay(3500) // 增加等待时间到 3.5 秒
-        
+
         // 验证是否成功返回列表页
-        const listCheck = findElementInFrames('li[rel="list-row"]') || 
-                         findElementInFrames('li[rel="private-list-row"]')
+        const listCheck = findElementInFrames('li[rel="list-row"]') || findElementInFrames('li[rel="private-list-row"]')
         if (!listCheck) {
           console.warn('[Qzone Export] 警告：可能未成功返回列表页，尝试再次返回...')
           await delay(1000)
           window.history.back()
           await delay(3000)
         }
-
       } catch (error) {
         console.error(`[Qzone Export] 处理日记时出错：${diary.title}`, error)
         failCount++
-        
+
         // 出错后尝试恢复
         try {
           window.history.back()
@@ -125,7 +139,7 @@
         }
       }
     }
-    
+
     alert(`批量备份任务已完成！\n成功：${successCount} 篇\n失败：${failCount} 篇`)
   }
 
@@ -142,14 +156,15 @@
 
   function triggerDownload(diary) {
     const filename = `${sanitizeFilename(diary.title)}.md`
+    const cleanTime = cleanDateTime(diary.pub_time)
     const content = `---
 title: ${diary.title}
-date: ${diary.pub_time}
+date: ${cleanTime}
 id: ${diary.id}
 ---
 
 # ${diary.title}
-> 发表时间：${diary.pub_time}
+> 发表时间：${cleanTime}
 
 ${diary.content}
 
@@ -164,36 +179,197 @@ ${diary.content}
   }
 
   // 提取列表逻辑
+  // 提取列表逻辑 - 仅限 page-container 容器
   function extractDiariesFromDOM() {
     const list = []
     const frames = document.querySelectorAll('iframe')
 
-    // 定义一个在特定 doc 中查找列表的函数
+    // 定义一个在特定文档中查找列表的函数
     const scan = doc => {
-      const items = doc.querySelectorAll('li[rel="list-row"], li[rel="private-list-row"]')
-      items.forEach(item => {
-        const link = item.querySelector('a[blogid]')
-        const timeSpan = item.querySelector('.list_op.c_tx3 span[title]') || item.querySelector('.c_tx3')
-        if (link) {
-          list.push({
-            id: link.getAttribute('blogid'),
-            title: link.innerText.replace('草稿', '').trim(),
-            pub_time: timeSpan ? timeSpan.getAttribute('title') || timeSpan.innerText.trim() : '未知',
-            content: ''
-          })
-        }
-      })
+      // 1. 先锁定 page-container 容器
+      const container = doc.getElementById('page-container')
+
+      if (container) {
+        // 2. 仅在容器内查找指定的列表项
+        const items = container.querySelectorAll('li[rel="list-row"], li[rel="private-list-row"]')
+
+        items.forEach(item => {
+          const link = item.querySelector('a[blogid]')
+          const timeSpan = item.querySelector('.list_op.c_tx3 span[title]') || item.querySelector('.c_tx3')
+
+          if (link) {
+            list.push({
+              id: link.getAttribute('blogid'),
+              // 移除标题中可能存在的“草稿”字样，并清理空格
+              title: link.innerText.replace('草稿', '').trim() || '无标题',
+              pub_time: timeSpan ? timeSpan.getAttribute('title') || timeSpan.innerText.trim() : '未知',
+              content: ''
+            })
+          }
+        })
+      }
     }
 
-    // 扫描主页和所有 iframe
+    // 扫描主文档（虽然 Qzone 列表通常在 iframe 里，但保留主文档扫描以防万一）
     scan(document)
+
+    // 遍历所有 iframe 进行扫描
     frames.forEach(f => {
       try {
-        scan(f.contentDocument || f.contentWindow.document)
-      } catch (e) {}
+        const doc = f.contentDocument || f.contentWindow.document
+        scan(doc)
+      } catch (e) {
+        // 忽略跨域报错
+      }
     })
 
+    console.log(`[Qzone Export] 在 page-container 中找到 ${list.length} 篇日记`)
     return list
+  }
+
+  // 检查是否还有下一页，如果有则自动翻页
+  async function hasNextPage() {
+    const nextBtn =
+      findElementInFrames('.mod_pagenav a[onclick*="goPage(1)"]') ||
+      findElementInFrames('.mod_pagenav a.c_tx:not(.mod_pagenav_disable):last-child')
+
+    // 检查"下一页"按钮是否存在且可点击（不是禁用状态）
+    if (nextBtn && !nextBtn.classList.contains('mod_pagenav_disable')) {
+      return true
+    }
+    return false
+  }
+
+  // 翻到下一页
+  async function goToNextPage() {
+    const nextBtn = findElementInFrames('.mod_pagenav a[onclick*="goPage(1)"]')
+    if (nextBtn) {
+      nextBtn.click()
+      console.log('[Qzone Export] 点击下一页')
+      await delay(3000) // 等待页面加载
+      return true
+    }
+    console.warn('[Qzone Export] 未找到下一页按钮')
+    return false
+  }
+
+  // 批量下载并支持翻页
+  async function startBatchExportWithPagination() {
+    let totalSuccess = 0
+    let totalFail = 0
+    let pageNum = 1
+
+    while (true) {
+      console.log(`\n[Qzone Export] ========== 开始处理第 ${pageNum} 页 ==========`)
+
+      // 提取当前页的日记列表
+      const currentPageDiaries = extractDiariesFromDOM()
+
+      if (currentPageDiaries.length === 0) {
+        console.warn('[Qzone Export] 当前页没有找到日记')
+        break
+      }
+
+      console.log(`[Qzone Export] 当前页找到 ${currentPageDiaries.length} 篇日记`)
+
+      // 导出当前页的所有日记
+      let pageSuccess = 0
+      let pageFail = 0
+
+      for (let i = 0; i < currentPageDiaries.length; i++) {
+        const diary = currentPageDiaries[i]
+        console.log(`[Qzone Export] 正在处理 (${totalSuccess + pageSuccess + 1}): ${diary.title}`)
+
+        try {
+          const link = findElementInFrames(`a[blogid="${diary.id}"]`)
+
+          if (!link) {
+            console.warn(`[Qzone Export] 未找到日记链接：${diary.title}`)
+            pageFail++
+            continue
+          }
+
+          link.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          await delay(500)
+          link.click()
+
+          console.log('[Qzone Export] 等待详情页加载...')
+          await delay(4000)
+
+          const contentEl = findElementInFrames('#blogDetailDiv')
+
+          if (contentEl) {
+            const rawHtml = contentEl.innerHTML
+            diary.content = formatMarkdownBody(rawHtml)
+            console.log('正文抓取成功')
+          } else {
+            diary.content = '（内容加载失败，请手动确认该日志是否已被删除或加密）'
+            console.warn('未找到内容容器')
+          }
+
+          triggerDownload(diary)
+          pageSuccess++
+
+          // 返回列表
+          const backBtn =
+            findElementInFrames('.btn_back_list') || findElementInFrames('a[onclick*="goBack"]') || findElementInFrames('a[href*="list"]')
+
+          if (backBtn) {
+            backBtn.click()
+          } else {
+            window.history.back()
+          }
+
+          await delay(3500)
+
+          // 验证是否返回列表
+          const listCheck = findElementInFrames('li[rel="list-row"]') || findElementInFrames('li[rel="private-list-row"]')
+          if (!listCheck) {
+            console.warn('[Qzone Export] 警告：可能未成功返回列表页')
+            await delay(1000)
+            window.history.back()
+            await delay(3000)
+          }
+        } catch (error) {
+          console.error(`[Qzone Export] 处理日记时出错：${diary.title}`, error)
+          pageFail++
+
+          try {
+            window.history.back()
+            await delay(3000)
+          } catch (e) {
+            console.error('[Qzone Export] 恢复失败', e)
+          }
+        }
+      }
+
+      totalSuccess += pageSuccess
+      totalFail += pageFail
+
+      console.log(`[Qzone Export] 第 ${pageNum} 页完成：${pageSuccess} 成功，${pageFail} 失败`)
+
+      // 检查是否还有下一页
+      const hasMore = await hasNextPage()
+      if (!hasMore) {
+        console.log('[Qzone Export] 没有更多页面了')
+        break
+      }
+
+      // 翻到下一页
+      console.log('[Qzone Export] 准备翻到下一页...')
+      const flipped = await goToNextPage()
+      if (!flipped) {
+        console.warn('[Qzone Export] 无法翻到下一页，停止处理')
+        break
+      }
+
+      pageNum++
+
+      // 每页之间稍作休息
+      await delay(2000)
+    }
+
+    alert(`批量备份任务已完成！\n总计成功：${totalSuccess} 篇\n总计失败：${totalFail} 篇\n共处理：${pageNum} 页`)
   }
 
   // 消息监听
@@ -203,7 +379,8 @@ ${diary.content}
       extractedDiaries = data
       sendResponse({ success: data.length > 0, data: data })
     } else if (request.action === 'batchDownload') {
-      startDeepExport(extractedDiaries)
+      // 使用新的带翻页的版本
+      startBatchExportWithPagination()
       sendResponse({ success: true })
     }
     return true
