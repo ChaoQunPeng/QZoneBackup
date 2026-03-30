@@ -73,6 +73,53 @@ h1 {
   max-height: 150px;
   overflow-y: auto;
   background: #fff;
+  border-radius: 6px;
   padding: 5px;
   font-size: 12px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
+}
+.result-item {
+  padding: 4px 6px;
+  border-bottom: 1px solid #f0f0f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #444;
+}
+.result-item:last-child {
+  border-bottom: none;
+}
+.status-warning {
+  border-left: 4px solid #ffc107;
+}
+.info-section {
+  background: #fff;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.07);
+}
+.info-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 0;
+}
+.label {
+  color: #888;
+}
+.value {
+  font-weight: bold;
+  color: #333;
+}
+.tips {
+  font-size: 11px;
+  color: #888;
+  padding-left: 18px;
+  margin: 4px 0 0;
+}
+footer {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #999;
 }

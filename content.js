@@ -51,105 +51,15 @@
       .trim()
   }
 
-  // 核心：深度抓取正文
-  async function startDeepExport(diaries) {
-    let successCount = 0
-    let failCount = 0
-
-    for (let i = 0; i < diaries.length; i++) {
-      const diary = diaries[i]
-      console.log(`[Qzone Export] 正在处理 (${i + 1}/${diaries.length}): ${diary.title}`)
-
-      try {
-        // 1. 寻找列表中的链接
-        const link = findElementInFrames(`a[blogid="${diary.id}"]`)
-
-        if (!link) {
-          console.warn(`[Qzone Export] 未找到日记链接：${diary.title}`)
-          failCount++
-          continue
-        }
-
-        // 滚动到元素位置并点击
-        link.scrollIntoView({ behavior: 'smooth', block: 'center' })
-        await delay(500)
-        link.click()
-
-        console.log('[Qzone Export] 等待详情页加载...')
-        await delay(4000) // 增加到 4 秒，确保内容完全加载
-
-        // 2. 抓取正文 (优先寻找 veryContent)
-        const contentEl = findElementInFrames('#blogDetailDiv')
-
-        if (contentEl) {
-          const rawHtml = contentEl.innerHTML
-          diary.content = formatMarkdownBody(rawHtml)
-          console.log('正文抓取成功')
-        } else {
-          diary.content = '（内容加载失败，请手动确认该日志是否已被删除或加密）'
-          console.warn('未找到内容容器')
-        }
-
-        // 3. 触发下载
-        triggerDownload(diary)
-        successCount++
-        console.log(`[Qzone Export] 下载完成：${successCount} 成功，${failCount} 失败`)
-
-        // 4. 返回列表 - 改进返回逻辑
-        console.log('[Qzone Export] 准备返回列表...')
-
-        // 尝试多种返回方式
-        let backSuccess = false
-
-        // 方式 1: 查找明确的返回按钮
-        const backBtn =
-          findElementInFrames('.btn_back_list') || findElementInFrames('a[onclick*="goBack"]') || findElementInFrames('a[href*="list"]')
-
-        if (backBtn) {
-          backBtn.click()
-          backSuccess = true
-          console.log('[Qzone Export] 点击返回按钮成功')
-        } else {
-          // 方式 2: 使用 history.back()
-          window.history.back()
-          console.log('[Qzone Export] 使用 history.back() 返回')
-        }
-
-        // 5. 等待列表页重载并验证
-        await delay(3500) // 增加等待时间到 3.5 秒
-
-        // 验证是否成功返回列表页
-        const listCheck = findElementInFrames('li[rel="list-row"]') || findElementInFrames('li[rel="private-list-row"]')
-        if (!listCheck) {
-          console.warn('[Qzone Export] 警告：可能未成功返回列表页，尝试再次返回...')
-          await delay(1000)
-          window.history.back()
-          await delay(3000)
-        }
-      } catch (error) {
-        console.error(`[Qzone Export] 处理日记时出错：${diary.title}`, error)
-        failCount++
-
-        // 出错后尝试恢复
-        try {
-          window.history.back()
-          await delay(3000)
-        } catch (e) {
-          console.error('[Qzone Export] 恢复失败', e)
-        }
-      }
-    }
-
-    alert(`批量备份任务已完成！\n成功：${successCount} 篇\n失败：${failCount} 篇`)
-  }
-
   function formatMarkdownBody(html) {
     const temp = document.createElement('div')
     temp.innerHTML = html
-    // 图片转换
+    // 图片转换：用文本节点替换 img，确保 innerText 能捕获 Markdown 图片语法
     temp.querySelectorAll('img').forEach(img => {
       const src = img.src || img.getAttribute('data-src')
-      if (src) img.outerHTML = `\n![image](${src})\n`
+      if (src && img.parentNode) {
+        img.parentNode.replaceChild(document.createTextNode(`\n![image](${src})\n`), img)
+      }
     })
     return temp.innerText.trim()
   }
@@ -253,11 +163,18 @@ ${diary.content}
     return false
   }
 
+  // 进度上报到 storage，供 popup 轮询
+  function reportProgress(data) {
+    chrome.storage.local.set({ batchProgress: data })
+  }
+
   // 批量下载并支持翻页
   async function startBatchExportWithPagination() {
     let totalSuccess = 0
     let totalFail = 0
     let pageNum = 1
+
+    reportProgress({ running: true, page: 1, pageCurrent: 0, pageTotal: 0, title: '准备中...', success: 0, fail: 0 })
 
     while (true) {
       console.log(`\n[Qzone Export] ========== 开始处理第 ${pageNum} 页 ==========`)
@@ -279,6 +196,15 @@ ${diary.content}
       for (let i = 0; i < currentPageDiaries.length; i++) {
         const diary = currentPageDiaries[i]
         console.log(`[Qzone Export] 正在处理 (${totalSuccess + pageSuccess + 1}): ${diary.title}`)
+        reportProgress({
+          running: true,
+          page: pageNum,
+          pageCurrent: i + 1,
+          pageTotal: currentPageDiaries.length,
+          title: diary.title,
+          success: totalSuccess + pageSuccess,
+          fail: totalFail + pageFail
+        })
 
         try {
           const link = findElementInFrames(`a[blogid="${diary.id}"]`)
@@ -369,6 +295,7 @@ ${diary.content}
       await delay(2000)
     }
 
+    reportProgress({ running: false, page: pageNum, pageCurrent: 0, pageTotal: 0, title: '', success: totalSuccess, fail: totalFail })
     alert(`批量备份任务已完成！\n总计成功：${totalSuccess} 篇\n总计失败：${totalFail} 篇\n共处理：${pageNum} 页`)
   }
 
